@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lumina | Modern Image Gallery</title>
+    
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                    },
+                    transitionTimingFunction: {
+                        'out-expo': 'cubic-bezier(0.19, 1, 0.22, 1)',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Styles for features Tailwind doesn't cover natively out-of-the-box easily */
+        body {
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Hide scrollbar for category tabs but keep functionality */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* Lightbox Image Transition */
+        #lightboxImage {
+            transition: opacity 0.3s ease-in-out, transform 0.3s ease-in-out;
+        }
+        
+        .image-loading {
+            opacity: 0;
+            transform: scale(0.95);
+        }
+
+        .image-loaded {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        /* Loader Animation */
+        .loader {
+            border: 3px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top: 3px solid white;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100 transition-colors duration-300 min-h-screen">
+
+    <!-- Header Section -->
+    <header class="sticky top-0 z-30 bg-white/80 dark:bg-gray-950/80 backdrop-blur-md border-b border-gray-200 dark:border-gray-800 transition-colors duration-300">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-2 cursor-pointer" onclick="window.scrollTo({top: 0, behavior: 'smooth'})">
+                    <i class="ph-fill ph-aperture text-3xl text-indigo-600 dark:text-indigo-400"></i>
+                    <div>
+                        <h1 class="text-xl font-bold tracking-tight">Lumina Gallery</h1>
+                        <p class="text-xs text-gray-500 dark:text-gray-400 hidden sm:block">Explore the extraordinary</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center space-x-4">
+                    <!-- Search Bar -->
+                    <div class="relative hidden sm:block">
+                        <i class="ph ph-magnifying-glass absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+                        <input type="text" id="searchInput" placeholder="Search images..." 
+                            class="pl-10 pr-4 py-2 w-64 bg-gray-100 dark:bg-gray-900 border-none rounded-full text-sm focus:ring-2 focus:ring-indigo-500 dark:focus:ring-indigo-400 outline-none transition-all placeholder-gray-500 dark:placeholder-gray-400 dark:text-white">
+                    </div>
+                    
+                    <!-- Theme Toggle -->
+                    <button id="themeToggle" class="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-800 transition-colors" aria-label="Toggle Dark Mode">
+                        <i class="ph ph-moon text-xl dark:hidden block"></i>
+                        <i class="ph ph-sun text-xl hidden dark:block text-yellow-400"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Mobile Search (Visible only on small screens) -->
+            <div class="mt-4 sm:hidden relative">
+                <i class="ph ph-magnifying-glass absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+                <input type="text" id="mobileSearchInput" placeholder="Search images..." 
+                    class="pl-10 pr-4 py-2 w-full bg-gray-100 dark:bg-gray-900 border-none rounded-full text-sm focus:ring-2 focus:ring-indigo-500 dark:focus:ring-indigo-400 outline-none transition-all placeholder-gray-500 dark:placeholder-gray-400 dark:text-white">
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <!-- Category Filters -->
+        <div class="flex overflow-x-auto no-scrollbar space-x-2 pb-6 mb-2 border-b border-gray-200 dark:border-gray-800" id="filterContainer">
+            <!-- Filter buttons injected via JS -->
+        </div>
+
+        <!-- Gallery Grid (Masonry Layout via CSS Columns) -->
+        <div id="galleryContainer" class="columns-1 sm:columns-2 md:columns-3 lg:columns-4 gap-6 space-y-6">
+            <!-- Image Cards injected via JS -->
+        </div>
+
+        <!-- Empty State (Hidden by default) -->
+        <div id="emptyState" class="hidden flex-col items-center justify-center py-20 text-center">
+            <i class="ph-duotone ph-image-broken text-6xl text-gray-400 dark:text-gray-600 mb-4"></i>
+            <h3 class="text-xl font-medium text-gray-900 dark:text-white">No images found</h3>
+            <p class="text-gray-500 dark:text-gray-400 mt-2">Try adjusting your search or filter criteria.</p>
+        </div>
+    </main>
+
+    <!-- Lightbox Modal -->
+    <div id="lightbox" class="fixed inset-0 z-50 hidden opacity-0 transition-opacity duration-300">
+        <!-- Backdrop -->
+        <div class="absolute inset-0 bg-black/95 backdrop-blur-xl" id="lightboxBackdrop"></div>
+        
+        <!-- Top Toolbar -->
+        <div class="absolute top-0 left-0 right-0 p-4 flex justify-between items-center z-10 bg-gradient-to-b from-black/60 to-transparent">
+            <div class="text-white">
+                <span id="lightboxCounter" class="text-sm font-medium tracking-widest text-gray-300">1 / 10</span>
+            </div>
+            <div class="flex items-center space-x-4 text-white">
+                <button id="slideshowBtn" class="p-2 hover:text-indigo-400 transition-colors rounded-full hover:bg-white/10" title="Play Slideshow">
+                    <i class="ph-fill ph-play text-2xl" id="slideshowIcon"></i>
+                </button>
+                <button id="downloadBtn" class="p-2 hover:text-indigo-400 transition-colors rounded-full hover:bg-white/10" title="Download Image">
+                    <i class="ph ph-download-simple text-2xl"></i>
+                </button>
+                <button id="closeLightboxBtn" class="p-2 hover:text-red-400 transition-colors rounded-full hover:bg-white/10" title="Close (Esc)">
+                    <i class="ph ph-x text-2xl"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Main Image Container -->
+        <div class="absolute inset-0 flex items-center justify-center p-4 sm:p-12 z-0">
+            <!-- Loading Spinner -->
+            <div id="lightboxLoader" class="absolute z-10 loader hidden"></div>
+            
+            <img id="lightboxImage" src="" alt="Fullscreen view" class="max-h-full max-w-full object-contain rounded-lg shadow-2xl image-loading">
+            
+            <!-- Image Info Overlay -->
+            <div class="absolute bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-black/80 via-black/40 to-transparent text-white transform translate-y-0 transition-transform">
+                <span id="lightboxCategory" class="text-xs font-bold uppercase tracking-wider text-indigo-400 mb-1 block">Category</span>
+                <h2 id="lightboxTitle" class="text-2xl font-bold">Image Title</h2>
+                <p id="lightboxDesc" class="text-sm text-gray-300 mt-2 max-w-2xl hidden sm:block">Image description goes here.</p>
+            </div>
+        </div>
+
+        <!-- Navigation Buttons -->
+        <button id="prevBtn" class="absolute left-4 top-1/2 transform -translate-y-1/2 p-3 rounded-full bg-white/10 hover:bg-white/20 text-white backdrop-blur-md transition-all z-10" aria-label="Previous Image">
+            <i class="ph ph-caret-left text-2xl"></i>
+        </button>
+        <button id="nextBtn" class="absolute right-4 top-1/2 transform -translate-y-1/2 p-3 rounded-full bg-white/10 hover:bg-white/20 text-white backdrop-blur-md transition-all z-10" aria-label="Next Image">
+            <i class="ph ph-caret-right text-2xl"></i>
+        </button>
+    </div>
+
+    <!-- Application Logic -->
+    <script>
+        // --- 1. Mock Data ---
+        const galleryData = [
+            { id: 1, title: "Misty Mountain Peaks", category: "Nature", url: "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80", desc: "A breathtaking view of mountain peaks emerging through thick morning mist." },
+            { id: 2, title: "Neon Cyberpunk City", category: "Cities", url: "https://images.unsplash.com/photo-1605810230434-7631ac76ec81?auto=format&fit=crop&w=800&q=80", desc: "Vibrant neon lights illuminate the bustling streets of a modern metropolis at night." },
+            { id: 3, title: "Red Panda Resting", category: "Animals", url: "https://images.unsplash.com/photo-1542856391-010fb87dcfed?auto=format&fit=crop&w=800&q=80", desc: "An adorable red panda resting on a tree branch in its natural habitat." },
+            { id: 4, title: "Minimalist Architecture", category: "Architecture", url: "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=800&q=80", desc: "Clean lines and geometric shapes define this modern architectural masterpiece." },
+            { id: 5, title: "Autumn Forest Path", category: "Nature", url: "https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&w=1000&q=80", desc: "A peaceful path winding through a forest ablaze with autumn colors." },
+            { id: 6, title: "Majestic Lion Profile", category: "Animals", url: "https://images.unsplash.com/photo-1546182990-dffeafbe841d?auto=format&fit=crop&w=800&q=80", desc: "A striking profile portrait of a male lion gazing into the distance." },
+            { id: 7, title: "Vintage Camera Lens", category: "Tech", url: "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=800&q=80", desc: "Close-up macro shot of a classic vintage camera lens." },
+            { id: 8, title: "Aerial Coastal Highway", category: "Cities", url: "https://images.unsplash.com/photo-1449824913935-59a10b8d2000?auto=format&fit=crop&w=800&q=80", desc: "Stunning aerial drone view of a winding highway along a dramatic coastline." },
+            { id: 9, title: "Abstract Glass Reflections", category: "Architecture", url: "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1000&q=80", desc: "Skyscraper glass facades reflecting the surrounding city and sky." },
+            { id: 10, title: "Aurora Borealis", category: "Nature", url: "https://images.unsplash.com/photo-1531366936337-77b5d192072e?auto=format&fit=crop&w=800&q=80", desc: "The magical Northern Lights dancing across a star-filled night sky." },
+            { id: 11, title: "Mechanical Watch Movement", category: "Tech", url: "https://images.unsplash.com/photo-1523170335258-f5ed11844a49?auto=format&fit=crop&w=800&q=80", desc: "Intricate gears and springs inside a luxury mechanical timepiece." },
+            { id: 12, title: "Colorful Macaw", category: "Animals", url: "https://images.unsplash.com/photo-1552728089-571ebd92e071?auto=format&fit=crop&w=800&q=80", desc: "A vibrantly colored Scarlet Macaw parrot perched in the rainforest." }
+        ];
+
+        // --- 2. State Management ---
+        let currentFilter = 'All';
+        let searchQuery = '';
+        let filteredData = [...galleryData];
+        let lightboxIndex = -1;
+        let isSlideshowActive = false;
+        let slideshowInterval;
+
+        // --- 3. DOM Elements ---
+        const galleryContainer = document.getElementById('galleryContainer');
+        const filterContainer = document.getElementById('filterContainer');
+        const emptyState = document.getElementById('emptyState');
+        const searchInput = document.getElementById('searchInput');
+        const mobileSearchInput = document.getElementById('mobileSearchInput');
+        
+        // Lightbox Elements
+        const lightbox = document.getElementById('lightbox');
+        const lightboxImage = document.getElementById('lightboxImage');
+        const lightboxTitle = document.getElementById('lightboxTitle');
+        const lightboxCategory = document.getElementById('lightboxCategory');
+        const lightboxDesc = document.getElementById('lightboxDesc');
+        const lightboxCounter = document.getElementById('lightboxCounter');
+        const lightboxLoader = document.getElementById('lightboxLoader');
+        const slideshowIcon = document.getElementById('slideshowIcon');
+        const themeToggle = document.getElementById('themeToggle');
+
+        // --- 4. Initialization ---
+        function init() {
+            initTheme();
+            generateFilters();
+            renderGallery();
+            setupEventListeners();
+        }
+
+        // --- 5. Theme Handling (Dark/Light Mode) ---
+        function initTheme() {
+            // Check LocalStorage or OS preference
+            if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+        }
+
+        themeToggle.addEventListener('click', () => {
+            document.documentElement.classList.toggle('dark');
+            if (document.documentElement.classList.contains('dark')) {
+                localStorage.theme = 'dark';
+            } else {
+                localStorage.theme = 'light';
+            }
+        });
+
+        // --- 6. Rendering Gallery & Filters ---
+        function generateFilters() {
+            const categories = ['All', ...new Set(galleryData.map(item => item.category))];
+            
+            filterContainer.innerHTML = categories.map(cat => `
+                <button 
+                    class="filter-btn px-5 py-2 rounded-full text-sm font-medium transition-all duration-300 whitespace-nowrap
+                           ${cat === currentFilter 
+                             ? 'bg-indigo-600 text-white shadow-md' 
+                             : 'bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 border border-gray-200 dark:border-gray-800'}"
+                    data-category="${cat}">
+                    ${cat}
+                </button>
+            `).join('');
+
+            // Add listener to newly created buttons
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    currentFilter = e.target.getAttribute('data-category');
+                    generateFilters(); // Re-render to update active state classes
+                    filterAndRender();
+                });
+            });
+        }
+
+        function filterAndRender() {
+            filteredData = galleryData.filter(item => {
+                const matchesCategory = currentFilter === 'All' || item.category === currentFilter;
+                const matchesSearch = item.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                                      item.category.toLowerCase().includes(searchQuery.toLowerCase());
+                return matchesCategory && matchesSearch;
+            });
+            renderGallery();
+        }
+
+        function renderGallery() {
+            if (filteredData.length === 0) {
+                galleryContainer.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                emptyState.classList.add('flex');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            emptyState.classList.remove('flex');
+
+            galleryContainer.innerHTML = filteredData.map((item, index) => `
+                <div class="group relative rounded-2xl overflow-hidden cursor-pointer shadow-sm hover:shadow-xl transition-all duration-500 bg-gray-200 dark:bg-gray-800 break-inside-avoid"
+                     onclick="openLightbox(${index})">
+                    
+                    <!-- Lazy loaded Image -->
+                    <img src="${item.url}" alt="${item.title}" loading="lazy"
+                         class="w-full h-auto object-cover transform transition-transform duration-700 ease-out-expo group-hover:scale-110 group-hover:blur-[2px] brightness-95 group-hover:brightness-75">
+                    
+                    <!-- Gradient Overlay -->
+                    <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+                    
+                    <!-- Content Overlay -->
+                    <div class="absolute inset-0 p-5 flex flex-col justify-end opacity-0 group-hover:opacity-100 transition-all duration-300 translate-y-4 group-hover:translate-y-0">
+                        <span class="inline-block px-3 py-1 mb-2 text-[10px] font-bold uppercase tracking-wider text-white bg-indigo-600/90 rounded-full w-max backdrop-blur-sm">
+                            ${item.category}
+                        </span>
+                        <h3 class="text-lg font-bold text-white leading-tight">${item.title}</h3>
+                        <p class="text-sm text-gray-200 mt-1 line-clamp-2 opacity-0 group-hover:opacity-100 transition-opacity duration-500 delay-100">${item.desc}</p>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // --- 7. Search Functionality ---
+        function handleSearch(e) {
+            searchQuery = e.target.value;
+            // Sync both inputs
+            if(e.target.id === 'searchInput') mobileSearchInput.value = searchQuery;
+            if(e.target.id === 'mobileSearchInput') searchInput.value = searchQuery;
+            filterAndRender();
+        }
+        searchInput.addEventListener('input', handleSearch);
+        mobileSearchInput.addEventListener('input', handleSearch);
+
+        // --- 8. Lightbox Logic ---
+        function openLightbox(index) {
+            lightboxIndex = index;
+            updateLightboxContent();
+            
+            // Show modal with animation
+            lightbox.classList.remove('hidden');
+            // Trigger reflow to ensure transition works
+            void lightbox.offsetWidth;
+            lightbox.classList.remove('opacity-0');
+            document.body.style.overflow = 'hidden'; // Prevent background scrolling
+        }
+
+        function closeLightbox() {
+            lightbox.classList.add('opacity-0');
+            stopSlideshow();
+            
+            // Wait for transition to finish before hiding
+            setTimeout(() => {
+                lightbox.classList.add('hidden');
+                document.body.style.overflow = ''; // Restore scrolling
+            }, 300);
+        }
+
+        function updateLightboxContent() {
+            const item = filteredData[lightboxIndex];
+            if (!item) return;
+
+            // UI Updates
+            lightboxCounter.textContent = `${lightboxIndex + 1} / ${filteredData.length}`;
+            lightboxTitle.textContent = item.title;
+            lightboxCategory.textContent = item.category;
+            lightboxDesc.textContent = item.desc;
+
+            // Image transition animation
+            lightboxImage.classList.remove('image-loaded');
+            lightboxImage.classList.add('image-loading');
+            lightboxLoader.classList.remove('hidden');
+
+            // Set new source
+            lightboxImage.src = item.url;
+            lightboxImage.alt = item.title;
+
+            // Wait for image to load before fading it in
+            lightboxImage.onload = () => {
+                lightboxLoader.classList.add('hidden');
+                lightboxImage.classList.remove('image-loading');
+                lightboxImage.classList.add('image-loaded');
+            };
+        }
+
+        function nextImage() {
+            if (filteredData.length <= 1) return;
+            lightboxIndex = (lightboxIndex + 1) % filteredData.length; // Loop back to start
+            updateLightboxContent();
+        }
+
+        function prevImage() {
+            if (filteredData.length <= 1) return;
+            lightboxIndex = (lightboxIndex - 1 + filteredData.length) % filteredData.length; // Loop to end
+            updateLightboxContent();
+        }
+
+        // --- 9. Slideshow Logic ---
+        function toggleSlideshow() {
+            if (isSlideshowActive) {
+                stopSlideshow();
+            } else {
+                startSlideshow();
+            }
+        }
+
+        function startSlideshow() {
+            isSlideshowActive = true;
+            slideshowIcon.classList.replace('ph-play', 'ph-pause');
+            // Move to next immediately, then interval
+            nextImage();
+            slideshowInterval = setInterval(nextImage, 3500); // 3.5 seconds per image
+        }
+
+        function stopSlideshow() {
+            isSlideshowActive = false;
+            slideshowIcon.classList.replace('ph-pause', 'ph-play');
+            clearInterval(slideshowInterval);
+        }
+
+        // --- 10. Download Logic ---
+        function downloadCurrentImage() {
+            const item = filteredData[lightboxIndex];
+            if(!item) return;
+            
+            // Create a temporary anchor to trigger download
+            const a = document.createElement('a');
+            a.href = item.url;
+            // Best effort filename extraction or title based
+            a.download = `${item.title.replace(/\s+/g, '-').toLowerCase()}.jpg`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        }
+
+        // --- 11. Event Listeners ---
+        function setupEventListeners() {
+            // Lightbox Controls
+            document.getElementById('closeLightboxBtn').addEventListener('click', closeLightbox);
+            document.getElementById('lightboxBackdrop').addEventListener('click', closeLightbox);
+            document.getElementById('nextBtn').addEventListener('click', (e) => { e.stopPropagation(); nextImage(); });
+            document.getElementById('prevBtn').addEventListener('click', (e) => { e.stopPropagation(); prevImage(); });
+            document.getElementById('slideshowBtn').addEventListener('click', (e) => { e.stopPropagation(); toggleSlideshow(); });
+            document.getElementById('downloadBtn').addEventListener('click', (e) => { e.stopPropagation(); downloadCurrentImage(); });
+
+            // Keyboard Navigation
+            document.addEventListener('keydown', (e) => {
+                if (lightbox.classList.contains('hidden')) return; // Only listen if lightbox is open
+
+                switch (e.key) {
+                    case 'ArrowRight':
+                        nextImage();
+                        break;
+                    case 'ArrowLeft':
+                        prevImage();
+                        break;
+                    case 'Escape':
+                        closeLightbox();
+                        break;
+                    case ' ': // Spacebar for play/pause slideshow
+                        e.preventDefault(); // prevent page scroll
+                        toggleSlideshow();
+                        break;
+                }
+            });
+
+            // Prevent image clicks from closing lightbox
+            lightboxImage.addEventListener('click', (e) => e.stopPropagation());
+        }
+
+        // --- Boot App ---
+        document.addEventListener('DOMContentLoaded', init);
+
+    </script>
+</body>
+</html>
